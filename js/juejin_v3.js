@@ -364,7 +364,7 @@ async function sendWxWorkNotification(data) {
       notifyPromises.push(sendMailNotification(result));
     }
     
-    if (CONFIG.ENABLE_DINGTALK && process.env.JUEJIN_DINGDING_WEBHOOK) {
+    if (CONFIG.ENABLE_DINGTALK && process.env.DD_BOT_TOKEN) {
       notifyPromises.push(sendDingTalkNotification(result));
     }
     

@@ -13,6 +13,7 @@ Google Voice Auto SMS - 自动保号短信发送脚本
 """
 
 import smtplib
+import ssl
 import os
 from email.mime.text import MIMEText
 from email.header import Header
@@ -28,7 +29,7 @@ sender_password = os.environ.get('GV_SENDER_PASSWORD', '')
 receiver_email = os.environ.get('GV_RECEIVER_EMAIL', '')
 
 # SMTP 设置
-smtp_server = "smtp.gmail.com"
+smtp_server = os.environ.get('GV_SMTP_SERVER', 'smtp.gmail.com')
 smtp_port = int(os.environ.get('GV_SMTP_PORT', '587'))  # 587=TLS, 465=SSL
 
 # 每日一言 API 设置
@@ -38,17 +39,9 @@ if os.environ.get('GV_YAN_YAN_API'):
     YAN_YAN_API = os.environ.get('GV_YAN_YAN_API')
 
 # 钉钉通知设置（使用青龙标准环境变量）
-# 优先级：DD_BOT_TOKEN > DD_BOT_SECRET > 直接 webhook
+# DD_BOT_TOKEN 必填；DD_BOT_SECRET 用于可选加签
 DD_BOT_TOKEN = os.environ.get('DD_BOT_TOKEN', '')
 DD_BOT_SECRET = os.environ.get('DD_BOT_SECRET', '')
-
-# 每日一言 API 设置
-# 可选 API:
-# 1. https://v1.hitokoto.cn/ - 一言 API
-# 2. https://api.uomg.com/api/rand.qinghua - 情话 API
-# 3. https://api.uomg.com/api/rand.shici - 诗词 API
-YAN_YAN_API = "https://v1.hitokoto.cn/"
-USE_YAN_YAN = True  # True: 使用每日一言，False: 使用随机中文
 
 # ==================== 功能函数 ====================
 
@@ -59,6 +52,7 @@ def get_daily_quote():
     """
     try:
         response = requests.get(YAN_YAN_API, timeout=5)
+        response.raise_for_status()
         data = json.loads(response.text)
         
         hitokoto = data.get('hitokoto', '')
@@ -139,6 +133,7 @@ def send_dingtalk_notification(sender_email, sms_content, success=True):
         }
         
         response = requests.post(webhook, json=data, timeout=10)
+        response.raise_for_status()
         result = response.json()
         
         if result.get('errcode') == 0:
@@ -169,12 +164,17 @@ def send_email(subject, body):
         # 根据端口选择连接方式
         if smtp_port == 465:
             # SSL 直连
-            server = smtplib.SMTP_SSL(smtp_server, smtp_port)
+            server = smtplib.SMTP_SSL(
+                smtp_server,
+                smtp_port,
+                timeout=15,
+                context=ssl.create_default_context(),
+            )
             print("✅ 使用 SSL 连接")
         else:
             # TLS 连接
-            server = smtplib.SMTP(smtp_server, smtp_port)
-            server.starttls()
+            server = smtplib.SMTP(smtp_server, smtp_port, timeout=15)
+            server.starttls(context=ssl.create_default_context())
             print("✅ 使用 TLS 连接")
         
         print(f"正在登录：{sender_email}...")
@@ -208,7 +208,10 @@ def send_email(subject, body):
     finally:
         if server:
             print("正在关闭连接...")
-            server.quit()
+            try:
+                server.quit()
+            except (OSError, smtplib.SMTPException):
+                server.close()
         else:
             print("未能建立 SMTP 连接")
     return False
@@ -246,9 +249,7 @@ def main():
     
     # 检查密码格式
     if ' ' in sender_password:
-        print(f"\n⚠️  警告：密码中包含空格！应用专用密码应该去掉所有空格")
-        print(f"   当前密码：'{sender_password}'")
-        print(f"   正确格式：'{''.join(sender_password.split())}'")
+        print("\n⚠️  警告：密码中包含空格，请在环境变量中移除空格")
     elif len(sender_password) != 16:
         print(f"\n⚠️  警告：应用专用密码应该是 16 位，当前为{len(sender_password)}位")
         print("   如果不是 16 位，可能配置的是登录密码而非应用专用密码！")
@@ -290,6 +291,7 @@ def main():
     else:
         print("⚠️  任务失败，请检查配置和网络连接")
     print("=" * 50)
+    return success
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(0 if main() else 1)

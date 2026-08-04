@@ -9,7 +9,8 @@
 - 青龙面板通知
 
 环境变量：
-- BAIDU_COOKIE: 百度网盘 Cookie（必填）
+- BAIDU_WANGPAN_COOKIE: 百度网盘 Cookie（推荐）
+- BAIDU_COOKIE: 兼容旧部署的回退变量
   格式：BDUSS=xxx; BAIDUID=xxx; ...
 
 @cron 0 8 * * *
@@ -37,9 +38,9 @@ except ImportError:
         print(f"\n--- 未发送的通知 ---\n标题：{title}\n内容：{content}\n--------------------")
 
 # 从环境变量中获取 Cookie
-COOKIES = os.environ.get('BAIDU_COOKIE', '')
+COOKIES = os.environ.get('BAIDU_WANGPAN_COOKIE') or os.environ.get('BAIDU_COOKIE', '')
 if not COOKIES:
-    msg = f"❌ 配置错误：未找到环境变量 BAIDU_COOKIE，请检查！"
+    msg = "❌ 配置错误：未找到环境变量 BAIDU_WANGPAN_COOKIE 或 BAIDU_COOKIE，请检查！"
     print(msg)
     send(SCRIPT_TITLE, msg)
     exit()

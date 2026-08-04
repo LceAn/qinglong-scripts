@@ -8,7 +8,8 @@
 - 发送青龙面板通知
 
 环境变量：
-- BAIDU_COOKIE: 百度贴吧 Cookie（必填）
+- BAIDU_TIEBA_COOKIE: 百度贴吧 Cookie（推荐）
+- BAIDU_COOKIE: 兼容旧部署的回退变量
   格式：BDUSS=xxx; BAIDUID=xxx; ...
 
 @cron 0 9 * * *
@@ -44,7 +45,7 @@ except ImportError:
 
 class Tieba:
     def __init__(self):
-        self.TBS_URL = "http://tieba.baidu.com/dc/common/tbs"
+        self.TBS_URL = "https://tieba.baidu.com/dc/common/tbs"
         self.LIKE_URL = "https://c.tieba.baidu.com/c/f/forum/like"
         self.SIGN_URL = "https://c.tieba.baidu.com/c/c/forum/sign"
         self.SIGN_KEY = "tiebaclient!!!"
@@ -63,9 +64,9 @@ class Tieba:
         self.session.headers.update(self.HEADERS)
         
         # 获取 Cookie
-        cookie_raw = os.getenv("BAIDU_COOKIE")
+        cookie_raw = os.getenv("BAIDU_TIEBA_COOKIE") or os.getenv("BAIDU_COOKIE")
         if not cookie_raw:
-            raise ValueError("未找到环境变量 BAIDU_COOKIE")
+            raise ValueError("未找到环境变量 BAIDU_TIEBA_COOKIE 或 BAIDU_COOKIE")
         
         cookie_dict = {
             k.strip(): v.strip()

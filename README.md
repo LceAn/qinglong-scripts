@@ -68,3 +68,11 @@ python -m compileall -q python
 - 相关仓库：未发现功能相同、可直接合并的仓库
 - 许可：当前仓库没有根目录 `LICENSE`，再分发前需确认各脚本来源与许可
 - 维护边界：归档、删除脚本、历史重写或强制推送需单独确认
+
+---
+
+## 文档
+
+- [CHANGELOG.md](CHANGELOG.md) — 更新日志
+- [ROADMAP.md](ROADMAP.md) — 未来更新计划
+- [CRON.md](CRON.md) — 订阅与计划任务说明

@@ -1,78 +1,155 @@
 # qinglong-scripts
 
-面向青龙面板的个人自动化脚本集合，包含掘金签到、百度贴吧/网盘任务和 Google Voice 保号邮件。脚本只从环境变量读取账号凭据，不应在仓库中保存 Cookie、Token 或邮箱密码。
+> Scheduled automation scripts for the QingLong (青龙) panel: Juejin check-in, Baidu Tieba and Baidu Wangpan tasks, and a Google Voice keep-alive email.
 
-## 脚本索引
+[![CI](https://github.com/LceAn/qinglong-scripts/actions/workflows/test.yml/badge.svg)](https://github.com/LceAn/qinglong-scripts/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node.js 18+](https://img.shields.io/badge/node-18%2B-339933.svg)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)
 
-| 脚本 | 默认计划 | 必要配置 |
+English · [简体中文](README.zh-CN.md)
+
+A collection of JavaScript and Python scripts meant to run as scheduled tasks inside the QingLong panel. Every script reads its account credentials from environment variables only, so no cookie, token or mailbox password needs to live in this repository.
+
+## Features
+
+- Juejin daily check-in (`js/juejin_v3.js`): checks whether today is already signed, signs in, enters the free lottery, queries points before and after, and runs the "沾喜气" lucky dip; requests retry with configurable count and delay.
+- Juejin notifications over three channels: email, DingTalk (with optional HMAC-SHA256 signing) and WeCom webhook, each switchable by environment variable.
+- Baidu Tieba (`python/baidu_tieba.py`): fetches the forums the account follows and signs them in batches.
+- Baidu Wangpan (`python/baidu_wangpan.py`): daily check-in, the daily quiz, and account level / growth info.
+- Google Voice (`python/google_voice_auto_sms.py`): sends a keep-alive email through SMTP to the Google Voice SMS-forwarding address, with a daily quote in the body and optional DingTalk result notification.
+- Default schedules for every script are recorded in `cron.yml` and as `@cron` headers in the scripts themselves; `lib/` holds shared helpers and is never scheduled as a task.
+- Node built-in test runner covers DingTalk URL signing and SMTP message construction; no external service is called in tests.
+
+## Quick Start
+
+Requires Node.js 18+ and Python 3.9+ (CI runs Node.js 22 and Python 3.11). Python dependencies are listed in `requirements.txt` (`requests>=2.32,<3`); the JavaScript scripts use the Node.js standard library only.
+
+```bash
+git clone https://github.com/LceAn/qinglong-scripts.git
+cd qinglong-scripts
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+npm test
+```
+
+## Usage
+
+### Scripts
+
+| Script | Default schedule (`@cron`) | Required environment |
 | --- | --- | --- |
-| `js/juejin_v3.js` | 每天 09:51 | `JUEJIN_COOKIE` |
-| `python/baidu_tieba.py` | 每天 09:00 | `BAIDU_TIEBA_COOKIE`，兼容 `BAIDU_COOKIE` |
-| `python/baidu_wangpan.py` | 每天 08:00 | `BAIDU_WANGPAN_COOKIE`，兼容 `BAIDU_COOKIE` |
-| `python/google_voice_auto_sms.py` | 每两个月 1 日 | `GV_SENDER_EMAIL`、`GV_SENDER_PASSWORD`、`GV_RECEIVER_EMAIL` |
+| `js/juejin_v3.js` | `51 9 * * *` (daily 09:51) | `JUEJIN_COOKIE` |
+| `python/baidu_tieba.py` | `0 9 * * *` (daily 09:00) | `BAIDU_TIEBA_COOKIE`, falls back to `BAIDU_COOKIE` |
+| `python/baidu_wangpan.py` | `0 8 * * *` (daily 08:00) | `BAIDU_WANGPAN_COOKIE`, falls back to `BAIDU_COOKIE` |
+| `python/google_voice_auto_sms.py` | `0 0 1 */2 *` (00:00 on day 1, every two months) | `GV_SENDER_EMAIL`, `GV_SENDER_PASSWORD`, `GV_RECEIVER_EMAIL` |
 
-`js/juejin_v2.js` 是旧版兼容文件，依赖已经移除的模块，不再加入默认计划。新部署请使用 v3。
+Run a script locally after exporting its variables:
 
-## 青龙订阅
+```bash
+node js/juejin_v3.js
+python3 python/baidu_tieba.py
+python3 python/baidu_wangpan.py
+python3 python/google_voice_auto_sms.py
+```
+
+`js/juejin_v2.js` is an older copy kept for reference. It requires `lib/signIn`, `lib/draw` and `lib/getPoint`, which are no longer in the repository, so it does not run. Do not schedule it; use `js/juejin_v3.js` for new deployments. The Baidu scripts print the notification instead of sending it when the QingLong `notify` module is not importable.
+
+### QingLong subscription
 
 ```bash
 ql repo https://github.com/LceAn/qinglong-scripts.git "js/|python/" "" "lib/"
 ```
 
-计划示例保存在 `cron.yml`，订阅和更新方式见 [CRON.md](CRON.md)。实际执行时间应以青龙面板中的任务配置为准。
+The whitelist `js/|python/` limits task creation to those two directories, the blacklist is empty, and `lib/` is declared as a dependency directory so pulled helper modules are stored but not scheduled. `cron.yml` is a reference list of plan entries and is not turned into tasks either.
 
-## 通知配置
+`@cron` comments only apply when a task is first added. To change a schedule later, edit it in the QingLong panel; the repo's [CRON.md](CRON.md) (Chinese) explains the three ways to configure schedules and the `ql repo` arguments.
 
-| 环境变量 | 用途 |
+### Configuration
+
+Juejin and shared notification variables:
+
+| Variable | Purpose |
 | --- | --- |
-| `DD_BOT_TOKEN` | 钉钉机器人 Token，供所有脚本共用 |
-| `DD_BOT_SECRET` | 钉钉加签密钥 |
-| `JUEJIN_EMAIL_USER` | 掘金通知发件邮箱 |
-| `JUEJIN_EMAIL_PASS` | 邮箱授权码 |
-| `JUEJIN_EMAIL_TO` | 收件邮箱，默认与发件邮箱相同 |
-| `JUEJIN_WEIXIN_WEBHOOK` | 企业微信机器人 Webhook |
-| `JUEJIN_ENABLE_MAIL` | 是否启用掘金邮件通知，默认 `true` |
-| `JUEJIN_ENABLE_DINGTALK` | 是否启用掘金钉钉通知，默认 `true` |
-| `JUEJIN_ENABLE_WXWORK` | 是否启用掘金企业微信通知，默认 `true` |
+| `JUEJIN_COOKIE` | Juejin request cookie (required by `js/juejin_v3.js`) |
+| `JUEJIN_RETRY_TIMES` | Request retry count, default `3` |
+| `JUEJIN_RETRY_DELAY` | Delay between retries in milliseconds, default `1000` |
+| `JUEJIN_EMAIL_USER` | Sender mailbox for Juejin email notifications |
+| `JUEJIN_EMAIL_PASS` | Mailbox authorization code / app password |
+| `JUEJIN_EMAIL_TO` | Recipient mailbox; defaults to the sender |
+| `DD_BOT_TOKEN` | DingTalk bot token, shared by all scripts |
+| `DD_BOT_SECRET` | DingTalk signing secret (optional) |
+| `JUEJIN_WEIXIN_WEBHOOK` | WeCom bot webhook |
+| `JUEJIN_ENABLE_MAIL` | Enable Juejin email notifications, default `true`; set `false` to disable |
+| `JUEJIN_ENABLE_DINGTALK` | Enable Juejin DingTalk notifications, default `true` |
+| `JUEJIN_ENABLE_WXWORK` | Enable Juejin WeCom notifications, default `true` |
 
-Google Voice 脚本还支持 `GV_SMTP_SERVER`、`GV_SMTP_PORT`、`GV_USE_YAN_YAN` 和 `GV_YAN_YAN_API`。邮箱连接启用 TLS 证书校验，日志不会输出应用密码原文。
+Google Voice script:
 
-## 本地验证
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `GV_SENDER_EMAIL` | yes | - | SMTP sender mailbox |
+| `GV_SENDER_PASSWORD` | yes | - | Mailbox app password |
+| `GV_RECEIVER_EMAIL` | yes | - | Google Voice SMS-forwarding mailbox |
+| `GV_SMTP_SERVER` | no | `smtp.gmail.com` | SMTP host |
+| `GV_SMTP_PORT` | no | `587` | `587` uses STARTTLS, `465` uses TLS |
+| `GV_USE_YAN_YAN` | no | `true` | Set `false` to skip the daily-quote API |
+| `GV_YAN_YAN_API` | no | `https://v1.hitokoto.cn/` | Daily-quote API endpoint |
+| `DD_BOT_TOKEN` | no | - | DingTalk bot token for the result notification |
+| `DD_BOT_SECRET` | no | - | DingTalk signing secret |
 
-需要 Node.js 18+ 和 Python 3.9+：
+Further notes for the Google Voice script are in [python/google_voice_auto_sms_README.md](python/google_voice_auto_sms_README.md) (Chinese).
+
+### Safety and provenance
+
+- Cookies, bot tokens and mailbox app passwords belong in QingLong environment variables. Do not paste real credentials into issues, log screenshots or examples.
+- The automated endpoints may change, be rate limited, or be restricted by each service's terms. Keep execution frequency reasonable and check the applicable terms yourself.
+- Email connections verify TLS certificates, and logs print only the password length, never the password itself. The Google Voice script exits non-zero when the email cannot be sent.
+- Script headers record their authors: the Juejin scripts credit "G", and the Google Voice script was originally written by karllee830 and later optimized for this repository. The repository is MIT-licensed, but review the provenance and upstream terms of each script before redistributing it.
+
+## Project Structure
+
+```
+qinglong-scripts/
+├── js/
+│   ├── juejin_v3.js        # current Juejin check-in script
+│   ├── juejin_v2.js        # legacy copy, missing modules, do not schedule
+│   └── README.md           # Juejin script notes (Chinese)
+├── python/
+│   ├── baidu_tieba.py
+│   ├── baidu_wangpan.py
+│   ├── google_voice_auto_sms.py
+│   └── google_voice_auto_sms_README.md
+├── lib/                    # shared JS helpers: notify, mail, DingTalk, WeCom, env, dipLucky, games
+├── test/                   # node:test unit tests
+├── cron.yml                # reference schedule mapping
+├── CRON.md                 # subscription and schedule notes (Chinese)
+├── package.json
+├── requirements.txt
+├── CHANGELOG.md
+└── ROADMAP.md
+```
+
+## Testing
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
 npm test
 find js lib -name '*.js' -print0 | xargs -0 -n1 node --check
 python -m compileall -q python
 ```
 
-本地测试不会调用外部签到或通知接口。GitHub Actions 执行相同的语法和单元检查。
+`npm test` runs `node --test` over `test/`, which checks DingTalk webhook URL signing and the raw SMTP message builder. The tests never call sign-in or notification endpoints. CI executes the same checks on Node.js 22 and Python 3.11.
 
-## 安全边界
+## Documentation
 
-- Cookie、机器人 Token 和邮箱授权码必须放在青龙环境变量中。
-- 不要在 Issue、日志截图或配置示例中粘贴真实凭据。
-- 自动化接口可能发生变化，也可能受服务条款或频率限制；请控制执行频率并自行确认使用边界。
+- [CHANGELOG.md](CHANGELOG.md) — release history
+- [ROADMAP.md](ROADMAP.md) — planned changes
+- [CRON.md](CRON.md) — subscription command, schedule options and notes (Chinese)
+- [js/README.md](js/README.md) — Juejin script variables and usage (Chinese)
+- [python/google_voice_auto_sms_README.md](python/google_voice_auto_sms_README.md) — Google Voice script details (Chinese)
 
-<!-- repo-readme-standard:v1 -->
-## 仓库维护信息
+## License
 
-- 项目类型：自动化脚本集合
-- 当前状态：维护中
-- 可见性：public
-- 维护节奏：每月检查外部 API、凭据日志和计划任务
-- 相关仓库：未发现功能相同、可直接合并的仓库
-- 许可：当前仓库没有根目录 `LICENSE`，再分发前需确认各脚本来源与许可
-- 维护边界：归档、删除脚本、历史重写或强制推送需单独确认
-
----
-
-## 文档
-
-- [CHANGELOG.md](CHANGELOG.md) — 更新日志
-- [ROADMAP.md](ROADMAP.md) — 未来更新计划
-- [CRON.md](CRON.md) — 订阅与计划任务说明
+MIT — see [LICENSE](LICENSE).

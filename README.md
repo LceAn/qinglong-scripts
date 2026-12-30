@@ -11,6 +11,8 @@ English · [简体中文](README.zh-CN.md)
 
 A collection of JavaScript and Python scripts meant to run as scheduled tasks inside the QingLong panel. Every script reads its account credentials from environment variables only, so no cookie, token or mailbox password needs to live in this repository.
 
+`await notify.send(options)` returns the results for that call in channel order. `notify.getResults()` exposes a copy of the most recently started batch once it settles. The tests use in-memory transports.
+
 ## Features
 
 - Juejin daily check-in (`js/juejin_v3.js`): checks whether today is already signed, signs in, enters the free lottery, queries points before and after, and runs the "沾喜气" lucky dip; requests retry with configurable count and delay.

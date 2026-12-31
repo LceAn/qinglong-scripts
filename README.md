@@ -11,7 +11,13 @@ English · [简体中文](README.zh-CN.md)
 
 A collection of JavaScript and Python scripts meant to run as scheduled tasks inside the QingLong panel. Every script reads its account credentials from environment variables only, so no cookie, token or mailbox password needs to live in this repository.
 
-`await notify.send(options)` returns the results for that call in channel order. `notify.getResults()` exposes a copy of the most recently started batch once it settles. The tests use in-memory transports.
+`await notify.send(options)` returns the results for that call in channel order. `notify.getResults()` exposes a copy of the most recently started batch once it settles. Tests run on local fixtures.
+
+## Notification delivery
+
+The v3 script builds one event for all enabled channels. Webhooks share a 10-second deadline and a 64 KiB response limit. A successful HTTP status also needs a valid JSON acknowledgement. SMTP waits for complete replies, including multiline greetings, with a 15-second deadline. A close before acceptance counts as a failure.
+
+The batch result records one status per attempted channel. Failures expose a short category or numeric status. Automatic retries are disabled because a timeout can occur after delivery. Check the receiving channel before repeating a notification. The test suite uses local loopback and simulated mail sockets.
 
 ## Features
 

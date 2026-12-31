@@ -56,3 +56,16 @@ test('plain text is escaped in mail and independent channels still run', async (
   assert.equal(results[0].status, 'success');
   assert.equal(results[1].status, 'failed');
 });
+
+test('disabled channels stay disabled and diagnostic text cannot leak URLs', async () => {
+  const { notify, env } = createNotifier({
+    './sendDingTalk': async () => { throw new Error('https://example.invalid/?key=must-stay-private'); },
+    './sendWxWork': async () => assert.fail('disabled channel'),
+  });
+  env.WEIXIN_WEBHOOK = 'unused';
+  const result = await notify.send({ content: 'hello', enabled: { wecom: false } });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].status, 'failed');
+  assert.doesNotMatch(result[0].error, /http|private/);
+  assert.equal((await notify.send({ enabled: { wecom: false, dingtalk: false } })).length, 0);
+});

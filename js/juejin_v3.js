@@ -220,67 +220,8 @@ async function doDipLucky() {
 
 // ==================== 通知模块 ====================
 
-async function sendMailNotification(data) {
-  try {
-    const sendMail = require('../lib/sendMail');
-    const html = `
-<h1 style="text-align: center">🎉 掘金自动签到通知</h1>
-<table style="margin: 20px auto; border-collapse: collapse; width: 80%;">
-  <tr style="background: #f5f5f5;"><td style="padding: 10px; border: 1px solid #ddd;"><strong>项目</strong></td><td style="padding: 10px; border: 1px solid #ddd;"><strong>结果</strong></td></tr>
-  <tr><td style="padding: 10px; border: 1px solid #ddd;">🧧 沾喜气</td><td style="padding: 10px; border: 1px solid #ddd;">${data.dip_res}</td></tr>
-  <tr><td style="padding: 10px; border: 1px solid #ddd;">💎 当前矿石</td><td style="padding: 10px; border: 1px solid #ddd;">${data.now_score}</td></tr>
-  <tr><td style="padding: 10px; border: 1px solid #ddd;">📈 较昨日增长</td><td style="padding: 10px; border: 1px solid #ddd;">${data.growth}</td></tr>
-  <tr><td style="padding: 10px; border: 1px solid #ddd;">✍️ 签到结果</td><td style="padding: 10px; border: 1px solid #ddd;">${data.sign_res}</td></tr>
-  <tr><td style="padding: 10px; border: 1px solid #ddd;">🎰 抽奖结果</td><td style="padding: 10px; border: 1px solid #ddd;">${data.draw_res}</td></tr>
-  <tr><td style="padding: 10px; border: 1px solid #ddd;">⛏️ 游戏结果</td><td style="padding: 10px; border: 1px solid #ddd;">${data.game_res}</td></tr>
-</table>
-<p style="text-align: center; color: #999; font-size: 12px; margin-top: 20px;">执行时间：${new Date().toLocaleString('zh-CN')}</p>
-`;
-    await sendMail({ from: '掘金助手', subject: '🎉 自动签到通知', html });
-    console.log('✅ 邮件通知发送完成');
-  } catch (error) {
-    console.error('❌ 邮件通知失败:', error.message);
-  }
-}
-
-async function sendDingTalkNotification(data) {
-  try {
-    const sendDingTalk = require('../lib/sendDingTalk');
-    const msg = `## 🎉 掘金自动签到通知
-> 🧧 沾喜气结果：${data.dip_res}
-> 💎 当前矿石：${data.now_score}
-> 📈 较昨日增长：${data.growth}
-> ✍️ 签到结果：${data.sign_res}
-> 🎰 抽奖结果：${data.draw_res}
-> ⛏️  游戏结果：${data.game_res}
-> 
-> ⏰ 执行时间：${new Date().toLocaleString('zh-CN')}`;
-
-    await sendDingTalk(msg, '掘金签到通知');
-  } catch (error) {
-    console.error('❌ 钉钉通知失败:', error.message);
-  }
-}
-
-async function sendWxWorkNotification(data) {
-  try {
-    const sendWxWork = require('../lib/sendWxWork');
-    const markdown = `## 🎉 掘金自动签到通知
-> 🧧 沾喜气结果：<font color="comment">${data.dip_res}</font>
-> 💎 当前矿石：<font color="comment">${data.now_score}</font>
-> 📈 较昨日增长：<font color="comment">${data.growth}</font>
-> ✍️ 签到结果：<font color="comment">${data.sign_res}</font>
-> 🎰 抽奖结果：<font color="comment">${data.draw_res}</font>
-> ⛏️  游戏结果：<font color="comment">${data.game_res}</font>
-> 
-> 执行时间：<font color="warning">${new Date().toLocaleString('zh-CN')}</font>`;
-
-    await sendWxWork(markdown);
-    console.log('✅ 企业微信通知发送完成');
-  } catch (error) {
-    console.error('❌ 企业微信通知失败:', error.message);
-  }
-}
+const notify = require('../lib/notify');
+const notice = require('../lib/juejinNotice');
 
 // ==================== 主流程 ====================
 
@@ -358,27 +299,7 @@ async function sendWxWorkNotification(data) {
     // 8. 发送通知
     console.log('\n📬 发送通知...');
     
-    const notifyPromises = [];
-    
-    if (CONFIG.ENABLE_MAIL && process.env.JUEJIN_EMAIL_USER) {
-      notifyPromises.push(sendMailNotification(result));
-    }
-    
-    if (CONFIG.ENABLE_DINGTALK && process.env.DD_BOT_TOKEN) {
-      notifyPromises.push(sendDingTalkNotification(result));
-    }
-    
-    if (CONFIG.ENABLE_WXWORK && process.env.JUEJIN_WEIXIN_WEBHOOK) {
-      notifyPromises.push(sendWxWorkNotification(result));
-    }
-    
-    if (notifyPromises.length > 0) {
-      await Promise.allSettled(notifyPromises);
-      console.log('通知发送完成');
-    } else {
-      console.log('所有通知通道已禁用');
-    }
-    
+    await notify.send(notice(result, CONFIG));
   } catch (error) {
     console.error('\n❌ 任务执行异常:', error.message);
   }
